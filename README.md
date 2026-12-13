@@ -1,9 +1,16 @@
-# Xgo Threat Intel Dashboard — Demo — v1.2
+# Xgo Threat Intel Dashboard — Demo — v1.3
 
 An original dark threat-intelligence dashboard web app, inspired by the
 layout Joel shared (a Cisco Talos screenshot) — **not** a copy of it.
 No Cisco or Talos branding, logos, assets, or text are used. The name,
 colours, map and copy are original.
+
+## What's new in v1.3 — Peak Performance upgrade
+- Faster search: a lowercase index of the 8 demo indicators is built once at load (was toLowerCase() + indexOf scans on every entry, every search).
+- Faster table: all 8 rows are built in one innerHTML write with a single delegated click/keydown listener on the table body (was 8 rows x createElement + 2 listeners each + an indexOf per row).
+- Tabs and detail view use cached refs (was querySelectorAll / getElementById on every click); detail sections are filled from cached `<dl>` refs.
+- Demo log now builds entries with textContent instead of parsing innerHTML; `touch-action: manipulation` on buttons, below-fold cards/panels use `content-visibility: auto`.
+- No features removed, no prices changed. All features, demo labelling and honest limits unchanged.
 
 ## What's new in v1.2
 - 2027-spec polish: glassy cards, panels, map and result areas with soft shadows and rounded corners, tighter header, tabular numbers on stat cards, larger touch targets (44px buttons/tabs), focus-visible outlines, responsive phone + desktop layout, and a small on-screen demo log ("Demo log · simulated entries only", timestamped, capped at 8, with Clear) for searches, detail views, tab switches and ticket notes.
@@ -78,3 +85,5 @@ network calls.
 Suggested price if listed on Gumroad: US$19, in line with Joel's
 affordable catalogue. Suggested GitHub repo (private, after approval):
 `Xgo-Threat-Intel-Dashboard`.
+
+- v1.3 re-test, 13 Dec 2026: `node --check` pass; jsdom 15/15 pass — page loads, demo log seeded with 2 entries and labelled "Demo log · simulated entries only", 8 rows render, search for `45.33.32.156` + Fremont detail, ticket demo note, row-click detail, both tabs, no-match search and Clear log all work.

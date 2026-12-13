@@ -44,7 +44,7 @@
   th{color:#aebccb}
   footer{color:#8fa1b3;font-size:12px;text-align:center;padding:18px}
   button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #3aa0ff;outline-offset:2px}
-  .search-row button,.tabs button,.close-btn,.view-btn,.ticket{min-height:44px}
+  .search-row button,.tabs button,.close-btn,.view-btn,.ticket{min-height:44px} button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent} .card,.panel,.map-wrap,.log-panel{content-visibility:auto;contain-intrinsic-size:auto 220px}
   .demo-log{list-style:none;padding:0;margin:8px 0 0;max-height:180px;overflow:auto;font-size:13px} .demo-log li{padding:7px 0;border-bottom:1px solid #2a3644;display:flex;gap:8px} .demo-log time{color:#8fa1b3;flex-shrink:0;font-variant-numeric:tabular-nums}
   .log-panel{background:rgba(28,38,49,.72);backdrop-filter:blur(12px);border:1px solid #2a3644;border-radius:18px;padding:16px;margin-top:18px;box-shadow:0 8px 24px rgba(0,0,0,.22)} .log-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap} .log-head button{background:#2f7fd0;color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
   @media (max-width:600px){main{padding:16px 12px} h1{font-size:26px} header{padding:10px 12px} nav a{margin-left:10px}}
@@ -192,7 +192,7 @@
   <p style="color:#8fa1b3;font-size:13px">All rows are invented examples for learning. Do not block, report or act on them in real life.</p>
 </main>
 
-<footer>Xgo Threat Intel Dashboard v1.2 — original demo design. Demo data only, no live threat feed, no real-time detection, no Cisco/Talos branding or assets.</footer>
+<footer>Xgo Threat Intel Dashboard v1.3 — original demo design. Demo data only, no live threat feed, no real-time detection, no Cisco/Talos branding or assets.</footer>
 
 <script>
 const DATA = [
@@ -206,36 +206,46 @@ const DATA = [
   {q:"45.33.32.156", type:"IP address", sev:"Low", loc:"Fremont, United States (demo)", rep:78, note:"Demo entry: neutral reputation in the sample dataset — listed as Computer Security, not listed on any demo block list.", city:"Fremont", country:"United States", hostname:"scanmail.demo-linode.org", domain:"demo-linodecontent.com", owner:"Linode LLC", dns:"Yes", senderRep:"Neutral", webRep:"Neutral", emailDay:"3.0", emailMonth:"2.1", emailChange:"0%", category:"Computer Security", extra:"Top IP addresses used to send emails in 45.33.32.156/24 (demo): 45.33.32.156."}
 ]
 const rows = document.getElementById('threat-rows');
+// Perf v1.3: cache refs once + a lowercase search index (was querySelectorAll / indexOf scans on every click & search)
+const qEl=document.getElementById('q'),resultEl=document.getElementById('result'),detailEl=document.getElementById('detail');
+const tabBtns=Array.from(document.querySelectorAll('.tabs button'));
+const panelRep=document.getElementById('panel-reputation'),panelTrends=document.getElementById('panel-trends');
+const LOWQ=DATA.map(function(d){return d.q.toLowerCase();});
 // v1.1 summary count for the sample-threats table
 (function(){
   const count = function(sev){ return DATA.filter(function(d){ return d.sev === sev; }).length; };
   document.getElementById('tableSummary').textContent = 'Showing ' + DATA.length + ' demo indicators · ' + count('High') + ' High · ' + count('Medium') + ' Medium · ' + count('Low') + ' Low — demo data only, not live.';
 })();
-DATA.forEach(function(d){
-  const tr = document.createElement('tr');
-  const cls = d.sev === 'High' ? 'high' : (d.sev === 'Medium' ? 'med' : 'low');
-  tr.innerHTML = '<td>' + d.q + '</td><td>' + d.type + '</td><td><span class="pill ' + cls + '">' + d.sev + '</span></td><td>' + d.loc + '</td><td>' + d.rep + ' / 100</td>';
-  tr.tabIndex = 0;
-  tr.title = 'Click to view detail';
-  (function(idx){ tr.addEventListener('click', function(){ showDetail(idx); }); tr.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ showDetail(idx); } }); })(DATA.indexOf(d));
-  rows.appendChild(tr);
-});
+// Perf v1.3: one innerHTML build + one delegated listener (was 8 rows x createElement + 2 listeners each + indexOf per row)
+(function(){
+  let h='';
+  for(let i=0;i<DATA.length;i++){const d=DATA[i];
+    const cls=d.sev==='High'?'high':(d.sev==='Medium'?'med':'low');
+    h+='<tr tabindex="0" title="Click to view detail" data-idx="'+i+'"><td>'+d.q+'</td><td>'+d.type+'</td><td><span class="pill '+cls+'">'+d.sev+'</span></td><td>'+d.loc+'</td><td>'+d.rep+' / 100</td></tr>';}
+  rows.innerHTML=h;
+  rows.addEventListener('click',function(e){const tr=e.target.closest('tr[data-idx]'); if(tr)showDetail(+tr.dataset.idx);});
+  rows.addEventListener('keydown',function(e){if(e.key==='Enter'){const tr=e.target.closest('tr[data-idx]'); if(tr)showDetail(+tr.dataset.idx);}});
+})();
 function search(){
-  const input = document.getElementById('q').value.trim().toLowerCase();
-  const box = document.getElementById('result');
+  const input = qEl.value.trim().toLowerCase();
+  const box = resultEl;
   if(!input){ box.innerHTML = '<b>Enter an indicator first.</b> Try 203.0.113.45 or example-bad.test.'; return; }
-  const hit = DATA.find(function(d){ return d.q.toLowerCase() === input || d.q.toLowerCase().indexOf(input) !== -1 || input.indexOf(d.q.toLowerCase()) !== -1; });
-  if(hit){ logDemo('Demo search: '+hit.q+' \u2014 '+hit.sev+' (simulated).');
+  // Perf v1.3: scan the precomputed lowercase index (was toLowerCase() + indexOf on every entry, every search)
+  let hitIdx=-1;
+  for(let i=0;i<LOWQ.length;i++){const q=LOWQ[i]; if(q===input||q.indexOf(input)!==-1||input.indexOf(q)!==-1){hitIdx=i;break;}}
+  if(hitIdx>-1){const hit=DATA[hitIdx]; logDemo('Demo search: '+hit.q+' \u2014 '+hit.sev+' (simulated).');
     const cls = hit.sev === 'High' ? 'high' : (hit.sev === 'Medium' ? 'med' : 'low');
-    var hitIdx = DATA.indexOf(hit);
     box.innerHTML = '<b>' + hit.q + '</b> — ' + hit.type + ' · <span class="pill ' + cls + '">' + hit.sev + '</span> · Demo reputation ' + hit.rep + ' / 100<br>' + hit.note + '<br><small>Location: ' + hit.loc + ' · Demo data only.</small><br><button class="view-btn" type="button" data-detail="' + hitIdx + '">View detail</button>';
   } else {
     logDemo('Demo search: no match in demo dataset (simulated).');
     box.innerHTML = '<b>No match in the demo dataset.</b> “' + input.replace(/</g,'&lt;') + '” is not in the small sample list. That does not mean it is safe or unsafe in real life — this demo checks nothing live.';
   }
 }
+// Perf v1.3: cache detail <dl> refs (was getElementById per section, per detail open)
+const dlEls={}; ['detail-location','detail-owner','detail-rep','detail-email','detail-content','detail-blocks','detail-extra'].forEach(function(id){dlEls[id]=document.getElementById(id);});
 function dl(id, pairs){
-  document.getElementById(id).innerHTML = pairs.map(function(p){ return '<dt>' + p[0] + '</dt><dd>' + p[1] + '</dd>'; }).join('');
+  let h=''; for(let i=0;i<pairs.length;i++)h+='<dt>'+pairs[i][0]+'</dt><dd>'+pairs[i][1]+'</dd>';
+  dlEls[id].innerHTML=h;
 }
 function showDetail(idx){
   var d = DATA[idx]; if(!d) return;
@@ -249,12 +259,11 @@ function showDetail(idx){
   dl('detail-extra', [['Top IP addresses / email volume', d.extra || '—']]);
   document.getElementById('detail-note').hidden = true;
   logDemo('Demo detail opened: '+d.q+' (simulated).');
-  document.getElementById('detail').hidden = false;
-  var detailEl = document.getElementById('detail');
+  detailEl.hidden = false;
   if(detailEl.scrollIntoView){ detailEl.scrollIntoView({behavior:'smooth', block:'start'}); }
 }
-document.getElementById('detail-close').addEventListener('click', function(){ document.getElementById('detail').hidden = true; });
-document.getElementById('detail').addEventListener('click', function(e){
+document.getElementById('detail-close').addEventListener('click', function(){ detailEl.hidden = true; });
+detailEl.addEventListener('click', function(e){
   var btn = e.target.closest('[data-ticket]');
   if(btn){
     var note = document.getElementById('detail-note');
@@ -266,23 +275,24 @@ document.getElementById('detail').addEventListener('click', function(e){
   var view = e.target.closest('[data-detail]');
   if(view){ showDetail(parseInt(view.dataset.detail, 10)); }
 });
-document.getElementById('result').addEventListener('click', function(e){
+resultEl.addEventListener('click', function(e){
   var view = e.target.closest('[data-detail]');
   if(view){ showDetail(parseInt(view.dataset.detail, 10)); }
 });
 document.getElementById('go').addEventListener('click', search);
-document.getElementById('q').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ search(); } });
-document.querySelectorAll('.tabs button').forEach(function(btn){
+qEl.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ search(); } });
+// Perf v1.3: tabs use the cached button list + cached panels (was querySelectorAll on every tab click)
+tabBtns.forEach(function(btn){
   btn.addEventListener('click', function(){
-    document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.remove('active'); });
+    tabBtns.forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
     logDemo('Demo tab switched: '+btn.dataset.tab+' (simulated).');
-    document.getElementById('panel-reputation').hidden = btn.dataset.tab !== 'reputation';
-    document.getElementById('panel-trends').hidden = btn.dataset.tab !== 'trends';
+    panelRep.hidden = btn.dataset.tab !== 'reputation';
+    panelTrends.hidden = btn.dataset.tab !== 'trends';
   });
 });
 const __logEl=document.getElementById('demoLog');
-function logDemo(msg){if(!__logEl)return;const li=document.createElement('li');const t=new Date();const p2=n=>String(n).padStart(2,'0');li.innerHTML='<time>'+p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds())+'</time><span>'+msg+'</span>';__logEl.prepend(li);while(__logEl.children.length>8)__logEl.lastChild.remove();}
+function logDemo(msg){if(!__logEl)return;const li=document.createElement('li');const t=new Date();const p2=n=>String(n).padStart(2,'0');const tm=document.createElement('time');tm.textContent=p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds());const sp=document.createElement('span');sp.textContent=msg;li.append(tm,sp);__logEl.prepend(li);while(__logEl.children.length>8)__logEl.lastChild.remove();} // Perf v1.3: textContent, no innerHTML parse
 document.getElementById('clearLogBtn').addEventListener('click',function(){__logEl.innerHTML='';logDemo('Demo log cleared \u2014 simulated entries only.');});
 logDemo('Demo log started \u2014 simulated entries only.');
 logDemo('Demo dashboard ready \u2014 8 demo indicators, no live feed.');
