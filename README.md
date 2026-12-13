@@ -203,3 +203,10 @@ affordable catalogue. Suggested GitHub repo (private, after approval):
 **Not published** — v100.0 was built and tested locally only. Not
 pushed to GitHub, Google Drive or Gumroad, and not merged with any
 other app.
+
+---
+© 2026 Joel Garland / Xgo — All rights reserved. Do not copy, redistribute or use commercially without permission.
+
+## Contribute
+
+Want to help add to this project? See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are welcome via pull request and are licensed to Joel Garland / Xgo — see CONTRIBUTING.md for details.
