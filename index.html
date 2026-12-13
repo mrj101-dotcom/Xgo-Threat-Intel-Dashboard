@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xgo Threat Intel Dashboard — Demo</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0f141a;color:#e8eef4}
+  header{background:#161d25;border-bottom:1px solid #2a3644;padding:14px 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+  .brand{font-size:22px;font-weight:800;letter-spacing:.5px}
+  .brand span{color:#3aa0ff}
+  nav a{color:#b9c7d6;text-decoration:none;margin-left:18px;font-size:14px}
+  nav a:hover{color:#fff}
+  .demo-badge{background:#7a5b00;color:#ffe08a;border:1px solid #a8871f;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+  main{max-width:1100px;margin:0 auto;padding:24px 16px 40px}
+  h1{font-size:34px;margin:8px 0 6px;text-align:center}
+  .sub{text-align:center;color:#aebccb;max-width:720px;margin:0 auto 18px}
+  .search-row{display:flex;max-width:720px;margin:0 auto 8px}
+  .search-row input{flex:1;padding:12px 14px;border:1px solid #3a4a5c;border-right:none;border-radius:8px 0 0 8px;background:#1c2631;color:#fff;font-size:15px}
+  .search-row button{padding:12px 18px;border:none;border-radius:0 8px 8px 0;background:#2f7fd0;color:#fff;font-size:16px;cursor:pointer}
+  .hint{text-align:center;color:#8fa1b3;font-size:13px;margin:0 0 20px}
+  .tabs{display:flex;gap:0;border-bottom:1px solid #2a3644;margin:18px 0 0;flex-wrap:wrap}
+  .tabs button{background:none;border:none;color:#b9c7d6;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+  .tabs button.active{color:#ffb02e;border-bottom-color:#ffb02e;font-weight:700}
+  .panel{background:#161d25;border:1px solid #2a3644;border-top:none;border-radius:0 0 10px 10px;padding:18px}
+  .panel[hidden]{display:none}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:#1c2631;border:1px solid #2a3644;border-radius:10px;padding:14px}
+  .card b{font-size:26px;display:block}
+  .card span{color:#aebccb;font-size:13px}
+  .result{margin-top:14px;background:#1c2631;border:1px solid #2a3644;border-radius:10px;padding:14px}
+  .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
+  .low{background:#123f2a;color:#7fe0a8}.med{background:#4a3200;color:#ffcf5c}.high{background:#4d1a1a;color:#ff9a9a}
+  .map-wrap{background:#161d25;border:1px solid #2a3644;border-radius:10px;padding:16px;margin-top:18px}
+  .map-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
+  .map-head h2{margin:0;font-size:18px}
+  .map-head p{margin:0;color:#8fa1b3;font-size:13px}
+  svg{width:100%;height:auto;display:block;margin-top:10px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:#aebccb;font-size:13px;margin-top:8px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #2a3644}
+  th{color:#aebccb}
+  footer{color:#8fa1b3;font-size:12px;text-align:center;padding:18px}
+  kbd{background:#2a3644;border-radius:4px;padding:1px 6px}
+  .detail{background:#161d25;border:1px solid #2a3644;border-radius:10px;padding:18px;margin-top:14px}
+  .detail[hidden]{display:none}
+  .detail h2{margin:0 0 4px;font-size:22px}
+  .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
+  .detail-sec{background:#1c2631;border:1px solid #2a3644;border-radius:10px;padding:14px}
+  .detail-sec h3{margin:0 0 10px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#aebccb;border-bottom:1px solid #2a3644;padding-bottom:8px}
+  .detail-sec dl{margin:0;display:grid;grid-template-columns:150px 1fr;gap:6px 10px;font-size:14px}
+  .detail-sec dt{color:#8fa1b3}
+  .detail-sec dd{margin:0;word-break:break-word}
+  .ticket{background:#2a3644;color:#e8eef4;border:1px solid #3a4a5c;border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer;margin-top:8px}
+  .ticket:hover{background:#33465a}
+  .detail-note{margin-top:12px;color:#ffe08a;font-size:13px}
+  .close-btn{background:#2f7fd0;color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px}
+  tbody tr{cursor:pointer}
+  tbody tr:hover td{background:#1c2631}
+  .view-btn{background:#2f7fd0;color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">XGO <span>THREAT INTEL</span></div>
+  <nav>
+    <a href="#search">Intelligence Center</a>
+    <a href="#overview">Threat Data</a>
+    <a href="#trends">Email &amp; Spam Trends</a>
+    <a href="#table">Sample Threats</a>
+  </nav>
+  <span class="demo-badge">DEMO DATA ONLY — no live threat feed</span>
+</header>
+<main>
+  <h1 id="search">Intelligence Search</h1>
+  <p class="sub">Look up a sample indicator in the built-in demo dataset. This is a learning demo — it does not check any live threat feed and it cannot detect real threats.</p>
+  <div class="search-row">
+    <input id="q" type="search" placeholder="Search by IP, URL, domain, network owner, or file SHA256…" aria-label="Search by IP, URL, domain, network owner, or file SHA256">
+    <button id="go" type="button">Search</button>
+  </div>
+  <p class="hint">Try one of these demo indicators: <kbd>203.0.113.45</kbd> · <kbd>example-bad.test</kbd> · <kbd>198.51.100.23</kbd> · <kbd>45.33.32.156</kbd> · <kbd>9f86d081884c7d659a2feaa0c55ad015</kbd></p>
+  <p class="hint">Related demo: <a href="../xgo-abuse-ip-checker/index.html" style="color:#3aa0ff">Xgo Abuse IP Checker</a> — check an IP and file demo reports (demo data only, nothing live).</p>
+  <div id="result" class="result" aria-live="polite"><b>No search yet.</b> Enter an indicator above and press Search. Results come only from the small demo dataset below.</div>
+  <section class="detail" id="detail" hidden aria-live="polite">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      <div><h2 id="detail-title">IP detail</h2><p style="margin:0;color:#8fa1b3;font-size:13px">Demo detail view — invented sample data only, not a live lookup.</p></div>
+      <button class="close-btn" id="detail-close" type="button">Close detail</button>
+    </div>
+    <div class="detail-grid">
+      <div class="detail-sec"><h3>Location Data</h3><dl id="detail-location"></dl></div>
+      <div class="detail-sec"><h3>Owner Details</h3><dl id="detail-owner"></dl></div>
+      <div class="detail-sec"><h3>Reputation Details</h3><dl id="detail-rep"></dl>
+        <button class="ticket" type="button" data-ticket="Sender IP Reputation">Submit Sender IP Reputation Ticket</button>
+        <button class="ticket" type="button" data-ticket="Web Reputation">Submit Web Reputation Ticket</button>
+      </div>
+      <div class="detail-sec"><h3>Email Volume Data</h3><dl id="detail-email"></dl></div>
+      <div class="detail-sec"><h3>Content Details</h3><dl id="detail-content"></dl>
+        <button class="ticket" type="button" data-ticket="Content Categorization">Submit Content Categorization Ticket</button>
+      </div>
+      <div class="detail-sec"><h3>Block Lists</h3><dl id="detail-blocks"></dl></div>
+    </div>
+    <div class="detail-sec" style="margin-top:14px"><h3>Additional Information</h3><dl id="detail-extra"></dl></div>
+    <p class="detail-note" id="detail-note" hidden></p>
+  </section>
+  <div class="tabs" role="tablist">
+    <button class="active" data-tab="reputation" type="button">IP &amp; Domain Reputation Overview</button>
+    <button data-tab="trends" type="button">Email &amp; Spam Trends</button>
+  </div>
+  <section class="panel" id="panel-reputation">
+    <div class="cards">
+      <div class="card"><b>128</b><span>Demo indicators tracked</span></div>
+      <div class="card"><b>14</b><span>High severity (demo)</span></div>
+      <div class="card"><b>52</b><span>Medium severity (demo)</span></div>
+      <div class="card"><b>62</b><span>Low severity (demo)</span></div>
+    </div>
+    <p>Reputation in this demo is a made-up score from 0–100, based only on the sample entries. A low score here means nothing about a real IP or domain — check a real, trusted threat-intelligence service before acting on any indicator.</p>
+    <p><b>How to read it:</b> 80–100 = clean in this demo · 50–79 = suspicious in this demo · 0–49 = poor in this demo.</p>
+  </section>
+  <section class="panel" id="panel-trends" hidden>
+    <div class="cards">
+      <div class="card"><b>1,240</b><span>Demo spam emails (7 days)</span></div>
+      <div class="card"><b>18%</b><span>Demo phishing share</span></div>
+      <div class="card"><b>312</b><span>Demo blocked attachments</span></div>
+      <div class="card"><b>−6%</b><span>Demo change vs prior week</span></div>
+    </div>
+    <p>These trend numbers are invented for the demo chart and table. They are not real email or spam statistics. The most common demo lures are fake delivery notices, fake invoices and fake password-reset emails — the same themes real phishers use, so treat any unexpected delivery, invoice or reset email with suspicion and check the sender before clicking.</p>
+  </section>
+  <div class="map-wrap" id="overview">
+    <div class="map-head"><h2>THREAT DATA OVERVIEW</h2><p>Last updated: <span id="updated">13 December 2026, 9:45am AEST</span> · Demo snapshot, not live</p></div>
+    <svg viewBox="0 0 1000 420" role="img" aria-label="Simplified demo world map with threat pins">
+      <rect width="1000" height="420" rx="10" fill="#1c2631"/>
+      <g fill="#33465a">
+        <path d="M60 90 L190 60 L260 90 L240 170 L180 230 L110 200 L60 150 Z"/>
+        <path d="M180 250 L250 240 L270 320 L210 380 L170 320 Z"/>
+        <path d="M420 70 L640 55 L700 110 L620 170 L480 180 L410 130 Z"/>
+        <path d="M430 210 L520 200 L560 270 L480 320 L420 270 Z"/>
+        <path d="M680 90 L900 70 L950 150 L880 230 L760 220 L690 160 Z"/>
+        <path d="M780 270 L880 260 L920 330 L820 370 L770 320 Z"/>
+      </g>
+      <g font-family="system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+        <circle cx="150" cy="140" r="11" fill="#ff8c1a"/><text x="150" y="145" fill="#fff">4</text>
+        <circle cx="220" cy="300" r="11" fill="#7fe0a8"/><text x="220" y="305" fill="#123f2a">2</text>
+        <circle cx="300" cy="120" r="11" fill="#3aa0ff"/><text x="300" y="125" fill="#fff">1</text>
+        <circle cx="520" cy="120" r="11" fill="#ff8c1a"/><text x="520" y="125" fill="#fff">17</text>
+        <circle cx="480" cy="260" r="11" fill="#7fe0a8"/><text x="480" y="265" fill="#123f2a">10</text>
+        <circle cx="760" cy="140" r="11" fill="#ff8c1a"/><text x="760" y="145" fill="#fff">8</text>
+        <circle cx="850" cy="300" r="11" fill="#7fe0a8"/><text x="850" y="305" fill="#123f2a">5</text>
+        <circle cx="620" cy="90" r="11" fill="#3aa0ff"/><text x="620" y="95" fill="#fff">3</text>
+      </g>
+    </svg>
+    <div class="legend">
+      <span><span class="dot" style="background:#7fe0a8"></span>Low (green)</span>
+      <span><span class="dot" style="background:#ff8c1a"></span>Medium / elevated (orange)</span>
+      <span><span class="dot" style="background:#3aa0ff"></span>Informational (blue)</span>
+      <span>Pin numbers are demo counts per region, not live detections.</span>
+    </div>
+  </div>
+  <h2 id="table" style="margin-top:26px">Sample threats — demo data only</h2>
+  <p id="tableSummary" style="color:#8fa1b3;font-size:13px"></p>
+  <table>
+    <thead><tr><th>Indicator</th><th>Type</th><th>Severity</th><th>Location</th><th>Demo reputation</th></tr></thead>
+    <tbody id="threat-rows"></tbody>
+  </table>
+  <p style="color:#8fa1b3;font-size:13px">All rows are invented examples for learning. Do not block, report or act on them in real life.</p>
+</main>
+<footer>Xgo Threat Intel Dashboard v1.1 — original demo design. Demo data only, no live threat feed, no real-time detection, no Cisco/Talos branding or assets.</footer>
+<script>
+const DATA = [
+  {q:"203.0.113.45", type:"IP address", sev:"High", loc:"United States (demo)", rep:22, note:"Demo entry: listed as a phishing host in the sample dataset.", city:"New York", country:"United States", hostname:"mail.demo-phish.test", domain:"demo-phish.test", owner:"Demo Hosting Co.", dns:"Yes", senderRep:"Poor", webRep:"Poor", emailDay:"41.2", emailMonth:"38.7", emailChange:"+6%", category:"Phishing", extra:"Top IP addresses used to send emails in 203.0.113.0/24 (demo): 203.0.113.45, 203.0.113.51, 203.0.113.88."},
+  {q:"example-bad.test", type:"Domain", sev:"High", loc:"Netherlands (demo)", rep:18, note:"Demo entry: sample malicious domain used in training examples.", city:"Amsterdam", country:"Netherlands", hostname:"www.example-bad.test", domain:"example-bad.test", owner:"Demo Domains Ltd.", dns:"Yes", senderRep:"Poor", webRep:"Poor", emailDay:"12.4", emailMonth:"11.9", emailChange:"+4%", category:"Malware", extra:"Top IP addresses for this domain (demo): 198.51.100.23."},
+  {q:"198.51.100.23", type:"IP address", sev:"Medium", loc:"Australia (demo)", rep:54, note:"Demo entry: sample spam source in the dataset.", city:"Sydney", country:"Australia", hostname:"relay198.demo-mail.test", domain:"demo-mail.test", owner:"Demo Mail Services", dns:"Yes", senderRep:"Neutral", webRep:"Neutral", emailDay:"8.1", emailMonth:"7.6", emailChange:"+7%", category:"Spam", extra:"Top IP addresses used to send emails in 198.51.100.0/24 (demo): 198.51.100.23, 198.51.100.40."},
+  {q:"9f86d081884c7d659a2feaa0c55ad015", type:"File SHA256", sev:"Medium", loc:"—", rep:47, note:"Demo entry: sample file hash (the SHA256 of the word 'test').", city:"—", country:"—", hostname:"—", domain:"—", owner:"—", dns:"—", senderRep:"—", webRep:"—", emailDay:"0", emailMonth:"0", emailChange:"0%", category:"File / Other", extra:"No email volume for a file hash in this demo."},
+  {q:"acme-mail.test", type:"Domain", sev:"Low", loc:"United Kingdom (demo)", rep:81, note:"Demo entry: mostly clean in the sample dataset, one old spam report.", city:"London", country:"United Kingdom", hostname:"mail.acme-mail.test", domain:"acme-mail.test", owner:"Acme Mail Demo Ltd.", dns:"Yes", senderRep:"Good", webRep:"Good", emailDay:"2.2", emailMonth:"2.0", emailChange:"+10%", category:"Business / Email", extra:"Top IP addresses for this domain (demo): 192.0.2.99."},
+  {q:"192.0.2.99", type:"IP address", sev:"Low", loc:"Germany (demo)", rep:88, note:"Demo entry: no adverse reports in the sample dataset.", city:"Berlin", country:"Germany", hostname:"host192.demo-clean.test", domain:"demo-clean.test", owner:"Demo Clean Hosting", dns:"Yes", senderRep:"Good", webRep:"Good", emailDay:"0.4", emailMonth:"0.3", emailChange:"0%", category:"Computer Security", extra:"Top IP addresses used to send emails in 192.0.2.0/24 (demo): 192.0.2.99."},
+  {q:"northwind-networks", type:"Network owner", sev:"Medium", loc:"Canada (demo)", rep:58, note:"Demo entry: sample network owner with mixed reports.", city:"Toronto", country:"Canada", hostname:"—", domain:"—", owner:"Northwind Networks (demo)", dns:"—", senderRep:"Neutral", webRep:"Neutral", emailDay:"5.5", emailMonth:"5.1", emailChange:"+8%", category:"Network / ISP", extra:"Top IP addresses for this network owner (demo): 198.51.100.23."},
+  {q:"45.33.32.156", type:"IP address", sev:"Low", loc:"Fremont, United States (demo)", rep:78, note:"Demo entry: neutral reputation in the sample dataset — listed as Computer Security, not listed on any demo block list.", city:"Fremont", country:"United States", hostname:"scanmail.demo-linode.org", domain:"demo-linodecontent.com", owner:"Linode LLC", dns:"Yes", senderRep:"Neutral", webRep:"Neutral", emailDay:"3.0", emailMonth:"2.1", emailChange:"0%", category:"Computer Security", extra:"Top IP addresses used to send emails in 45.33.32.156/24 (demo): 45.33.32.156."}
+]
+const rows = document.getElementById('threat-rows');
+(function(){
+  const count = function(sev){ return DATA.filter(function(d){ return d.sev === sev; }).length; };
+  document.getElementById('tableSummary').textContent = 'Showing ' + DATA.length + ' demo indicators · ' + count('High') + ' High · ' + count('Medium') + ' Medium · ' + count('Low') + ' Low — demo data only, not live.';
+})();
+DATA.forEach(function(d){
+  const tr = document.createElement('tr');
+  const cls = d.sev === 'High' ? 'high' : (d.sev === 'Medium' ? 'med' : 'low');
+  tr.innerHTML = '<td>' + d.q + '</td><td>' + d.type + '</td><td><span class="pill ' + cls + '">' + d.sev + '</span></td><td>' + d.loc + '</td><td>' + d.rep + ' / 100</td>';
+  tr.tabIndex = 0;
+  tr.title = 'Click to view detail';
+  (function(idx){ tr.addEventListener('click', function(){ showDetail(idx); }); tr.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ showDetail(idx); } }); })(DATA.indexOf(d));
+  rows.appendChild(tr);
+});
+function search(){
+  const input = document.getElementById('q').value.trim().toLowerCase();
+  const box = document.getElementById('result');
+  if(!input){ box.innerHTML = '<b>Enter an indicator first.</b> Try 203.0.113.45 or example-bad.test.'; return; }
+  const hit = DATA.find(function(d){ return d.q.toLowerCase() === input || d.q.toLowerCase().indexOf(input) !== -1 || input.indexOf(d.q.toLowerCase()) !== -1; });
+  if(hit){
+    const cls = hit.sev === 'High' ? 'high' : (hit.sev === 'Medium' ? 'med' : 'low');
+    var hitIdx = DATA.indexOf(hit);
+    box.innerHTML = '<b>' + hit.q + '</b> — ' + hit.type + ' · <span class="pill ' + cls + '">' + hit.sev + '</span> · Demo reputation ' + hit.rep + ' / 100<br>' + hit.note + '<br><small>Location: ' + hit.loc + ' · Demo data only.</small><br><button class="view-btn" type="button" data-detail="' + hitIdx + '">View detail</button>';
+  } else {
+    box.innerHTML = '<b>No match in the demo dataset.</b> “' + input.replace(/</g,'&lt;') + '” is not in the small sample list. That does not mean it is safe or unsafe in real life — this demo checks nothing live.';
+  }
+}
+function dl(id, pairs){
+  document.getElementById(id).innerHTML = pairs.map(function(p){ return '<dt>' + p[0] + '</dt><dd>' + p[1] + '</dd>'; }).join('');
+}
+function showDetail(idx){
+  var d = DATA[idx]; if(!d) return;
+  document.getElementById('detail-title').textContent = d.q + ' — detail (demo)';
+  dl('detail-location', [['City', d.city || '—'], ['Country', d.country || '—'], ['Location', d.loc]]);
+  dl('detail-owner', [['IP address', d.type === 'IP address' ? d.q : '—'], ['FWD/REV DNS match', d.dns || '—'], ['Hostname', d.hostname || '—'], ['Domain', d.domain || '—'], ['Network owner', d.owner || '—']]);
+  dl('detail-rep', [['Sender IP reputation', d.senderRep || '—'], ['Web reputation', d.webRep || '—'], ['Demo reputation score', d.rep + ' / 100'], ['Severity', d.sev]]);
+  dl('detail-email', [['Email volume — last day', (d.emailDay || '0')], ['Email volume — last month', (d.emailMonth || '0')], ['Volume change', (d.emailChange || '0%')]]);
+  dl('detail-content', [['Content category', d.category || '—'], ['Note', d.note]]);
+  dl('detail-blocks', [['BL.SPAMCOP.NET', 'Not Listed'], ['CBL.ABUSEAT.ORG', 'Not Listed'], ['PBL.SPAMHAUS.ORG', 'Not Listed'], ['SBL.SPAMHAUS.ORG', 'Not Listed'], ['Xgo Threat Intel block list', 'Not listed'], ['Added to the block list', 'No']]);
+  dl('detail-extra', [['Top IP addresses / email volume', d.extra || '—']]);
+  document.getElementById('detail-note').hidden = true;
+  document.getElementById('detail').hidden = false;
+  var detailEl = document.getElementById('detail');
+  if(detailEl.scrollIntoView){ detailEl.scrollIntoView({behavior:'smooth', block:'start'}); }
+}
+document.getElementById('detail-close').addEventListener('click', function(){ document.getElementById('detail').hidden = true; });
+document.getElementById('detail').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-ticket]');
+  if(btn){
+    var note = document.getElementById('detail-note');
+    note.textContent = 'Demo only: the "' + btn.dataset.ticket + '" ticket was not submitted anywhere. This dashboard has no live ticketing and sends nothing.';
+    note.hidden = false;
+    return;
+  }
+  var view = e.target.closest('[data-detail]');
+  if(view){ showDetail(parseInt(view.dataset.detail, 10)); }
+});
+document.getElementById('result').addEventListener('click', function(e){
+  var view = e.target.closest('[data-detail]');
+  if(view){ showDetail(parseInt(view.dataset.detail, 10)); }
+});
+document.getElementById('go').addEventListener('click', search);
+document.getElementById('q').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ search(); } });
+document.querySelectorAll('.tabs button').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('panel-reputation').hidden = btn.dataset.tab !== 'reputation';
+    document.getElementById('panel-trends').hidden = btn.dataset.tab !== 'trends';
+  });
+});
+window.__demoData = DATA;
+window.__showDetail = showDetail;
+</script>
+</body>
+</html>
