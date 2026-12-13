@@ -85,6 +85,8 @@
   #mapOverlay .map-pin{pointer-events:auto;cursor:pointer}
   #mapOverlay text{paint-order:stroke;stroke:#fff;stroke-width:3px}
   .map-stack.map-drawn #gmapEmbed{display:none}
+  .map-loading{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;background:rgba(11,61,92,.92);color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:nowrap}
+  .map-loading[hidden]{display:none}
   .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:8px}
   .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .region-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
@@ -299,7 +301,7 @@
         <path d="M780 270 L880 260 L920 330 L820 370 L770 320 Z"/>
       </g>
       </svg>
-      <iframe id="gmapEmbed" title="Google Maps — world view (demo background)" src="https://maps.google.com/maps?q=World&amp;t=&amp;z=2&amp;ie=UTF8&amp;iwloc=&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      <iframe id="gmapEmbed" title="Google Maps — world view (demo background)" src="https://maps.google.com/maps?q=World&amp;t=&amp;z=2&amp;ie=UTF8&amp;iwloc=&amp;output=embed" loading="eager" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
       <svg id="mapOverlay" viewBox="0 0 1000 420" role="img" aria-label="Demo threat pins over the map. Pins are buttons: activate one to open its demo detail.">
       <g font-family="system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
         <g class="map-pin" data-idx="0" tabindex="0" role="button" aria-label="Demo pin: North America, 4 demo indicators. Open 203.0.113.45 detail."><circle cx="150" cy="140" r="14" fill="#ff8c1a"/><text x="150" y="145" fill="#fff">4</text></g>
@@ -312,6 +314,7 @@
         <g class="map-pin" data-idx="3" tabindex="0" role="button" aria-label="Demo pin: Central Asia, 3 demo indicators. Open file hash detail."><circle cx="620" cy="90" r="14" fill="#3aa0ff"/><text x="620" y="95" fill="#fff">3</text></g>
       </g>
       </svg>
+      <div class="map-loading" id="mapLoading" role="status">Loading Google Maps…</div>
     </div>
     <div class="legend">
       <span><span class="dot" style="background:#7fe0a8"></span>Low (green)</span>
@@ -321,7 +324,8 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
       <button class="export-btn" id="mapSourceBtn" type="button">Use drawn map</button>
-      <span class="muted">Map background is live Google Maps (world view) — no API key needed. Pins are demo counts per region, not live detections. If Google Maps does not load (offline), the app falls back to the drawn demo map.</span>
+      <button class="export-btn" id="mapRetryBtn" type="button" hidden>Retry Google Maps</button>
+      <span class="muted">Map background is live Google Maps (world view) — no API key needed. Pins are demo counts per region, not live detections. If Google Maps really can't load (offline), the app falls back to the drawn demo map after 15 seconds — use "Retry Google Maps" to try again.</span>
     </div>
     <ul class="region-list" id="regionList" aria-label="Demo regions"></ul>
   </div>
@@ -608,12 +612,56 @@ document.querySelectorAll('.map-pin').forEach(function(pin){
   pin.addEventListener('click',open);
   pin.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
 });
-/* Live Google Maps background with drawn-map fallback (same pattern as Fleet Tracker) */
-var mapSource='google', gmapLoaded=false;
+/* Live Google Maps background with drawn-map fallback (same pattern as Fleet Tracker).
+   The embed URL is correct — opening it directly shows "must be used in an iframe", which is expected.
+   Old behaviour fell back to the drawn map after 6s whenever the iframe load event had not fired,
+   which happens on slow connections and in in-app file previews. New behaviour: wait 15s, and
+   only fall back when a real reachability probe to Google Maps tiles also fails. If Google is
+   reachable the iframe is just slow, so keep showing Google; only give up after 45s total. */
+var mapSource='google', gmapLoaded=false, gmapFailed=false, gmapReachable=null, gmapWaited=0;
 var gmapEl=document.getElementById('gmapEmbed'), mapStack=document.getElementById('mapStack'), mapSourceBtn=document.getElementById('mapSourceBtn');
-function setMapSource(src){ mapSource=src; if(mapStack) mapStack.classList.toggle('map-drawn', src==='drawn'); if(mapSourceBtn) mapSourceBtn.textContent=src==='drawn'?'Use Google Maps':'Use drawn map'; }
-if(gmapEl){ gmapEl.addEventListener('load',function(){ gmapLoaded=true; }); setTimeout(function(){ if(!gmapLoaded && mapSource==='google'){ setMapSource('drawn'); logDemo('Google Maps did not load — switched to drawn demo map (demo).','system'); } },6000); }
+var mapLoadingEl=document.getElementById('mapLoading'), mapRetryBtn=document.getElementById('mapRetryBtn'), gmapFallbackTimer=null;
+var GMAP_SRC=gmapEl?gmapEl.getAttribute('src'):'';
+function showMapLoading(show){ if(mapLoadingEl) mapLoadingEl.hidden=!(show&&mapSource==='google'&&!gmapLoaded); }
+function showMapRetry(show){ if(mapRetryBtn) mapRetryBtn.hidden=!show; }
+function probeGoogleMaps(){ /* Real check: load one tiny Google Maps tile image (cross-origin image load works without CORS). */
+  gmapReachable=null; var img=new Image(), done=false;
+  function finish(ok){ if(done) return; done=true; gmapReachable=ok; }
+  img.onload=function(){ finish(true); }; img.onerror=function(){ finish(false); };
+  setTimeout(function(){ finish(false); },8000);
+  img.src='https://mt1.google.com/vt/lyrs=m&x=1&y=1&z=1';
+}
+function armFallbackTimer(ms){
+  if(gmapFallbackTimer) clearTimeout(gmapFallbackTimer);
+  gmapWaited+=ms;
+  gmapFallbackTimer=setTimeout(function(){
+    if(gmapLoaded||mapSource!=='google') return;
+    if(gmapReachable===false){ fallBackToDrawn('Google Maps could not be reached — switched to drawn demo map (demo).'); return; }
+    if(gmapWaited>=45000){ fallBackToDrawn('Google Maps did not load in 45 seconds — switched to drawn demo map (demo).'); return; }
+    if(gmapReachable===true){ logDemo('Google Maps is taking a while — still trying (demo).','system'); armFallbackTimer(15000); return; }
+    armFallbackTimer(15000); /* Probe still undecided on a very slow network: give it another window. */
+  },ms);
+}
+function fallBackToDrawn(msg){ gmapFailed=true; setMapSource('drawn'); showMapRetry(true); showMapLoading(false); logDemo(msg,'system'); }
+function onGmapLoad(){ gmapLoaded=true; gmapFailed=false; showMapLoading(false); showMapRetry(false); if(gmapFallbackTimer) clearTimeout(gmapFallbackTimer); }
+function onGmapError(){ gmapFailed=true; }
+function reloadGmap(){ /* Fresh attempt: swap in a brand-new iframe so the embed really reloads. */
+  if(!gmapEl) return;
+  var fresh=gmapEl.cloneNode(false); fresh.setAttribute('loading','eager');
+  fresh.addEventListener('load',onGmapLoad); fresh.addEventListener('error',onGmapError);
+  gmapEl.parentNode.replaceChild(fresh,gmapEl); gmapEl=fresh;
+  gmapLoaded=false; gmapFailed=false; gmapWaited=0;
+  showMapRetry(false); showMapLoading(true); probeGoogleMaps(); armFallbackTimer(15000);
+}
+function setMapSource(src){
+  mapSource=src; if(mapStack) mapStack.classList.toggle('map-drawn', src==='drawn'); if(mapSourceBtn) mapSourceBtn.textContent=src==='drawn'?'Use Google Maps':'Use drawn map';
+  if(src==='google'){ showMapRetry(false); if(!gmapLoaded) reloadGmap(); else showMapLoading(false); }
+  else { showMapLoading(false); if(gmapFailed) showMapRetry(true); }
+}
+if(gmapEl){ gmapEl.addEventListener('load',onGmapLoad); gmapEl.addEventListener('error',onGmapError); showMapLoading(true); probeGoogleMaps(); armFallbackTimer(15000); }
 if(mapSourceBtn) mapSourceBtn.addEventListener('click',function(){ setMapSource(mapSource==='google'?'drawn':'google'); logDemo('Map background set to '+(mapSource==='google'?'Google Maps':'drawn demo map')+' (demo).','system'); });
+if(mapRetryBtn) mapRetryBtn.addEventListener('click',function(){ setMapSource('google'); logDemo('Retrying Google Maps (demo).','system'); });
+window.__threatMap={mapSource:function(){return mapSource;},setMapSource:setMapSource,mapRetry:reloadGmap,mapLoaded:function(){return gmapLoaded;},mapFailed:function(){return gmapFailed;},mapState:function(){return {source:mapSource,loaded:gmapLoaded,failed:gmapFailed,reachable:gmapReachable};}};
 document.getElementById('themeBtn').addEventListener('click',function(){
   const html=document.documentElement;
   const light=html.getAttribute('data-theme')!=='light';
@@ -674,6 +722,8 @@ document.getElementById('runChecksBtn').addEventListener('click',function(){
   checks.push(['Google Maps embed present',!!document.getElementById('gmapEmbed')]);
   checks.push(['Google Maps embed is world view z=2',!!document.getElementById('gmapEmbed') && document.getElementById('gmapEmbed').src.indexOf('z=2')!==-1]);
   checks.push(['Map source toggle present',!!document.getElementById('mapSourceBtn')]);
+  checks.push(['Map loading state present',!!document.getElementById('mapLoading')]);
+  checks.push(['Map retry button present',!!document.getElementById('mapRetryBtn')]);
   checks.push(['Drawn map fallback present',!!document.getElementById('drawnMap')]);
   checks.push(['Table renders filtered rows',rows.children.length>0]);
   checks.push(['Search finds 203.0.113.45',LOWQ.indexOf('203.0.113.45')>-1]);
